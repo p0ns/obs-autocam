@@ -1,0 +1,35 @@
+# Copy to config.toml and replace these examples with exact OBS names.
+# The scene is the layout to switch to. The source is the feed to analyze.
+# The optional label is for display in the dock only.
+[[camera]]
+scene = "Camera A"
+source = "Video A"
+label = "Wide shot"
+
+[[camera]]
+scene = "Camera B"
+source = "Video B"
+label = "Close-up"
+
+[obs]
+# Keep authentication enabled. Enter the password when prompted or set
+# OBS_WEBSOCKET_PASSWORD in the environment of the AutoCam process.
+host = "127.0.0.1"
+port = 4455
+
+[dock]
+# OBS > Docks > Custom Browser Docks: http://127.0.0.1:17863/
+port = 17863
+
+[detect]
+model = "yolo11n.pt"
+confidence = 0.4
+interval = 0.25  # Target seconds between starts of detection rounds
+width = 640      # Screenshot width in pixels
+
+[switching]
+min_hold = 2.0    # Minimum seconds between automatic cuts
+confirm = 0.5     # Seconds a challenger must continuously win
+margin = 1.25     # Must beat the current view by this factor
+idle_scene = ""   # Empty keeps the current scene when nobody is detected
+idle_after = 10.0

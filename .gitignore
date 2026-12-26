@@ -1,0 +1,30 @@
+# Machine-local settings and runtime state
+*.toml
+!config.example.toml
+*.roster.json
+.env
+.env.*
+*.log
+*.log.*
+*.pid
+*.pt
+*.onnx
+*.engine
+runs/
+*.jpg
+*.jpeg
+*.png
+*.mp4
+*.mkv
+*.pem
+*.key
+
+# Development environments
+.DS_Store
+.idea/
+.vscode/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/

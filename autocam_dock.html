@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoCam</title>
+<style>
+  :root { color-scheme: dark; font: 13px -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #2b2e38; color: #f7f8fc; --muted: #b9c0cf; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  header { position: sticky; top: 0; z-index: 2; background: #22252e; padding: 10px 12px;
+    display: flex; gap: 6px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  header strong { font-size: 13px; font-weight: 600; }
+  #count { color: #b9d9ff; font-variant-numeric: tabular-nums; font-size: 12px; }
+  main { padding: 3px 6px; }
+  button { background: none; color: inherit; border: 0; padding: 0; font: inherit; cursor: pointer; }
+  button[role=switch] { width: 100%; display: flex; align-items: center; text-align: left;
+    gap: 8px; padding: 7px 7px; border-radius: 5px; min-height: 38px; }
+  button:hover:not(:disabled) { background: #393e4b; }
+  button:focus-visible { outline: 2px solid #a7cfff; outline-offset: -2px; }
+  button:disabled { opacity: .7; cursor: default; }
+  .names { flex: 1; min-width: 0; }
+  .names span { display: block; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+  .scene { font-weight: 550; }
+  .detail { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  [aria-checked=false] .scene { color: var(--muted); }
+  .program { color: #ffafb4; font-size: 10px; letter-spacing: .4px; font-weight: 700; }
+  .toggle { flex: none; display: block; width: 32px; height: 18px; border-radius: 10px; padding: 3px; background: #626a7e; }
+  .toggle::after { content: ''; display: block; background: white; width: 12px; height: 12px; border-radius: 50%; }
+  [aria-checked=true] .toggle { background: #287be1; }
+  [aria-checked=true] .toggle::after { transform: translateX(14px); }
+  footer { padding: 9px 12px 11px; border-top: 1px solid #414652; font-size: 12px; color: var(--muted); line-height: 1.4; }
+  #notice { color: #ffd196; margin: 0 0 6px; }
+  #notice:empty { display: none; }
+  @media (max-height: 400px) {
+    .detail { display: none !important; }
+    button[role=switch] { min-height: 30px; padding-block: 5px; }
+    header,footer { padding-block: 7px; }
+  }
+</style>
+<header><strong>Auto-switching</strong><span id="count">Connecting…</span></header>
+<main id="list" aria-label="Camera roster"></main>
+<footer><div role="status" id="notice"></div>Off skips detection and automatic cuts. Manual switching still works.</footer>
+<template id="row"><button type="button" role="switch" aria-checked="false">
+  <span class="names"><span class="scene"></span><span class="detail"></span></span>
+  <span class="program" hidden>PGM</span><span class="toggle" aria-hidden="true"></span>
+</button></template>
+<script>
+  const list = document.querySelector('#list'), count = document.querySelector('#count');
+  const notice = document.querySelector('#notice'), template = document.querySelector('#row');
+  const rows = new Map();
+  let sequence = 0, busy = false, error = '';
+  function draw({cameras,connected}) {
+    const names = new Set(cameras.map(c => c.scene));
+    for (const [name, btn] of rows) if (!names.has(name)) { btn.remove(); rows.delete(name); }
+    for (const cam of cameras) {
+      let btn = rows.get(cam.scene);
+      if (!btn) {
+        btn = template.content.firstElementChild.cloneNode(true);
+        btn.onclick = () => update({scene:cam.scene,enabled:btn.getAttribute('aria-checked') !== 'true'});
+        list.append(btn); rows.set(cam.scene,btn);
+      }
+      btn.disabled = false;
+      btn.title = cam.scene + ' · ' + cam.label;
+      btn.setAttribute('aria-label', cam.scene + ' in automatic rotation');
+      btn.setAttribute('aria-checked', String(cam.enabled));
+      btn.querySelector('.scene').textContent = cam.scene.replace(/^Cam - /, '');
+      btn.querySelector('.detail').textContent = cam.label;
+      btn.querySelector('.program').hidden = !cam.program;
+    }
+    const n = cameras.filter(c => c.enabled).length;
+    count.textContent = `${n} of ${cameras.length} on`;
+    notice.textContent = error || (!connected ? 'Waiting for OBS…' : !n ? 'All cameras off. Auto-switching is paused.' :
+      cameras.some(c => c.program && !c.enabled) ? 'The excluded camera is still on program until the next cut.' : '');
+  }
+  async function update(change) {
+    if (busy) return;
+    const order = ++sequence;
+    if (change) { busy = true; error = ''; }
+    try {
+      const opts = change ? {method:'POST', headers:{'Content-Type':'application/json'},body:JSON.stringify(change)} : {};
+      const response = await fetch('/roster', {...opts, signal:AbortSignal.timeout(3000)});
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (order === sequence) draw(data);
+    } catch {
+      if (order !== sequence) return;
+      if (change) error = 'Could not save. Check the switch and try again.';
+      notice.textContent = error || 'AutoCam disconnected. Retrying…';
+      count.textContent = 'Offline';
+      for (const btn of rows.values()) btn.disabled = true;
+    } finally { if (change) busy = false; }
+  }
+  update(); setInterval(() => update(), 750);
+</script>
+</html>
